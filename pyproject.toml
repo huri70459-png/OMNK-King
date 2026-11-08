@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Tier-1 agent engine: prompt compiler, skill injection, worker mesh, audit, ledger, MCP, scheduler"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27", "psycopg[binary]>=3.2"]
+dependencies = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27", "psycopg[binary]>=3.2", "cryptography>=42", "psutil>=5.9"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pypdf>=4"]
@@ -16,6 +16,7 @@ pdf = ["pypdf>=4"]
 
 [project.scripts]
 tier1 = "tier1.cli:main"
+phase2-proof = "tier1.runtime_evidence.proof:main"
 
 [tool.setuptools.packages.find]
 include = ["tier1*"]
