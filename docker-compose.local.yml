@@ -15,5 +15,28 @@ services:
       timeout: 5s
       retries: 10
 
+  tier1:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      TIER1_ENV: development
+      TIER1_PROVIDER: mock
+      TIER1_DATABASE_URL: postgresql://tier1:tier1-local-only@postgres:5432/tier1
+      TIER1_DB: /data/tier1.db
+      TIER1_SKILLS_DIR: /app/skills
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./sandbox:/sandbox:ro
+      - ./skills:/app/skills:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 volumes:
   tier1-postgres-data:

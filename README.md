@@ -125,14 +125,16 @@ other production secrets in the Render Dashboard.
 
 ## Local PostgreSQL with Docker
 
-Start a durable local database with:
+Start the free durable local stack (PostgreSQL plus Tier-1) with:
 
 ```powershell
-docker compose -f docker-compose.local.yml up -d
+docker compose -f docker-compose.local.yml up -d --build
 ```
 
-Then set `TIER1_DATABASE_URL` to
-`postgresql://tier1:tier1-local-only@127.0.0.1:5433/tier1` before starting the
-app. The PostgreSQL path supports task/runs/usage/ledger persistence, notebook
-indexing and full-text retrieval, and durable chat sessions. Stop the database with `docker compose -f docker-compose.local.yml down`;
-the named volume preserves local data until it is explicitly removed.
+The app uses `postgresql://tier1:tier1-local-only@postgres:5432/tier1` inside
+the compose network. The PostgreSQL path supports task/runs/usage/ledger
+persistence, notebook indexing and full-text retrieval, and durable chat
+sessions. Check `http://127.0.0.1:8000/health` and confirm
+`"persistence":"postgres"` and `"durable":true`. Stop the stack with
+`docker compose -f docker-compose.local.yml down`; the named volume preserves
+local data until it is explicitly removed.
