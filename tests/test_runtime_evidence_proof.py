@@ -5,6 +5,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from tier1.runtime_evidence.browser import observe_notebook
+from tier1.runtime_evidence.crypto import RunnerKeyStore
+from tier1.runtime_evidence.proof import signed_browser_receipt
+from tier1.runtime_evidence.verifier import verify_receipt
 
 
 def test_phase2_proof_fails_closed_without_real_app_and_browser_target():
@@ -40,3 +43,12 @@ def test_browser_observer_requires_visible_notebook_and_live_health(tmp_path: Pa
         assert result.health_status == "ok"
     finally:
         server.shutdown()
+
+
+def test_browser_observation_is_signed_and_verifiable(tmp_path: Path):
+    (tmp_path / "tier1/runtime_evidence").mkdir(parents=True)
+    (tmp_path / "tier1/runtime_evidence/browser.py").write_text("browser", encoding="utf-8")
+    keys = RunnerKeyStore(tmp_path / "runner-key")
+    result = type("Result", (), {"observed": True, "title": "Notebook", "health_status": "ok", "url": "http://127.0.0.1:8001/#notebook"})()
+    receipt, contract = signed_browser_receipt(result, keys, tmp_path, 1234)
+    assert verify_receipt(receipt, contract, receipt.target, receipt.worktree_sha256, keys.public_key_bytes()).status == "VERIFIED"

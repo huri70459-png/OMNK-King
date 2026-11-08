@@ -1,13 +1,32 @@
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
 
 from .crypto import RunnerKeyStore
 from .hashutil import canonical_json, sha256_bytes, worktree_digest
-from .model import Assertion, Contract, Receipt, Target
+from .model import Assertion, Contract, Observation, Receipt, Target
 from .runner import run_probe
 from .verifier import verify_receipt
+
+
+def signed_browser_receipt(browser_result, key_store: RunnerKeyStore, root: Path, pid: int) -> tuple[Receipt, Contract]:
+    from urllib.parse import urlsplit
+
+    origin = f"{urlsplit(browser_result.url).scheme}://{urlsplit(browser_result.url).netloc}"
+    port = int(urlsplit(origin).port or 80)
+    contract = Contract(("browser", origin), str(root.resolve()), ("tier1/runtime_evidence/browser.py",),
+                        ({"id": "notebook-heading", "op": "equals", "expected": "Notebook"},
+                         {"id": "live-health", "op": "equals", "expected": "ok"}),
+                        sha256_bytes(key_store.public_key_bytes()))
+    target = Target(("browser", origin), str(root.resolve()), pid, port, origin)
+    assertions = (Assertion("notebook-heading", "equals", "Notebook", browser_result.title, browser_result.title == "Notebook"),
+                  Assertion("live-health", "equals", "ok", browser_result.health_status, browser_result.health_status == "ok"))
+    unsigned = Receipt("omnk-local", "browser-start", "browser-finish", sha256_bytes(canonical_json(contract.to_dict())),
+                      worktree_digest(root, contract.files), target,
+                      (Observation("browser", browser_result.url, {"title": browser_result.title, "health_status": browser_result.health_status}),), assertions, "")
+    return Receipt(**{**unsigned.__dict__, "signature": key_store.sign(canonical_json(unsigned.unsigned_dict()))}), contract
 
 
 def _fixture(root: Path) -> Path:
@@ -42,8 +61,21 @@ def run_acceptance() -> bool:
 
 
 def main() -> int:
-    # The repository does not contain the target notebook app or a runner-owned
-    # browser journey. A fixture-only result must never be promoted to Phase 2.
+    origin = os.environ.get("PHASE2_BROWSER_ORIGIN")
+    pid_text = os.environ.get("PHASE2_BROWSER_PID")
+    if origin and pid_text:
+        from .browser import observe_notebook
+        root = Path.cwd().resolve()
+        keys = RunnerKeyStore(root / ".phase2-runner-key")
+        observed = observe_notebook(origin, os.environ.get("PHASE2_BROWSER_EXECUTABLE"))
+        if observed.observed:
+            receipt, contract = signed_browser_receipt(observed, keys, root, int(pid_text))
+            result = verify_receipt(receipt, contract, receipt.target, receipt.worktree_sha256, keys.public_key_bytes())
+            if result.status == "VERIFIED":
+                output = Path(os.environ.get("PHASE2_RECEIPT", root / "phase2-receipt.json"))
+                output.write_text(json.dumps(receipt.to_dict(), sort_keys=True), encoding="utf-8")
+                print("phase2 proof: VERIFIED (signed notebook browser observation)")
+                return 0
     print("phase2 proof: NOT_OBSERVED (real app/browser target unavailable)")
     return 2
 

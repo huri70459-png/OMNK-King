@@ -5,3 +5,6 @@ vite.config.js
 vite.config.d.ts
 __pycache__/
 *.py[cod]
+.phase2-runner-key/
+phase2-receipt.json
+data/
